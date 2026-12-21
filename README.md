@@ -13,13 +13,13 @@
 
 1. 在浏览器安装 [Tampermonkey](https://www.tampermonkey.net/) 扩展
 2. Tampermonkey 管理面板 → 新建脚本 → 用 [`web/jike-circle-stats.user.js`](web/jike-circle-stats.user.js) 的全文替换模板并保存（或直接把该文件拖进浏览器）
-3. 打开（或刷新）https://web.okjike.com，登录后进入自己的个人主页
+3. 打开（或刷新）https://web.okjike.com， 登录后进入自己的个人主页
 
 ### Chrome 扩展
 
 1. 下载 Release 里的 `jike-circle-stats-extension-v*.zip` 并解压（或直接用仓库的 `web/extension/` 目录）
 2. Chrome 打开 `chrome://extensions` → 右上角开启「开发者模式」→「加载已解压的扩展程序」→ 选择解压后的目录
-3. 打开 https://web.okjike.com，扩展会自动生效
+3. 打开 https://web.okjike.com， 扩展会自动生效
 
 ### 怎么用
 
