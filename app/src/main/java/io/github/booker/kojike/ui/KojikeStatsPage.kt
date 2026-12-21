@@ -23,9 +23,9 @@ import io.github.booker.kojike.stats.FetchEngine
 import io.github.booker.kojike.stats.TopicStatsStore
 
 /**
- * 「圈子统计」页视图：挂在宿主 ph.c（ScanTextResultFragment，79 行的安静壳）实例上。
+ * 「圈子统计」页视图：挂在宿主 kh.c（ScanTextResultFragment，79 行的安静壳，7.56.17）实例上。
  *
- * 由 ProfileUiHook 拦截 po.c.F 为标记实例返回本视图；两级结构：
+ * 由 ProfileUiHook 拦截 ko.c.F 为标记实例返回本视图；两级结构：
  * 圈子列表 → 圈子动态明细（点卡片跳宿主「即刻动态」详情页）。
  */
 class KojikeStatsPage(private val context: Context) {
@@ -576,4 +576,3 @@ class KojikeStatsPage(private val context: Context) {
     private fun dp(value: Int): Int =
         (value * context.resources.displayMetrics.density + 0.5f).toInt()
 }
-

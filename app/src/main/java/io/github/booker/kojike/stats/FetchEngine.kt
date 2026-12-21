@@ -9,9 +9,9 @@ import io.github.booker.kojike.hooks.Reflect
  * 全量统计引擎：复用宿主网络栈反射翻页 `/personalUpdate/single`，把每页喂给
  * TopicStatsStore（与现有 GsonResponseHook 管道共用 seenPostIds 去重，双重喂入幂等）。
  *
- * 反射路径（7.56.16 逆向，全部 public/静态成员，零 hook）：
- * - `ku.b.f36739a` 静态单例（ku/b.java:27），`n(url, Class)` 造 POST builder（ku/b.java:107）
- * - `D(key, value)` 附加参数、`m()` 同步执行返回 `uu.a`（tu/h.java:445）
+ * 反射路径（7.56.17 逆向，全部 public/静态成员，零 hook）：
+ * - `au.b`（IfNet.kt，旧版 7.56.16 叫 `ku.b`）静态单例，`n(url, Class)` 造 POST builder（iu.b）
+ * - `D(key, value)` 附加参数、`m()` 同步执行返回 `ku.a`（旧版叫 `uu.a`）
  * - token/签名/重试全部由宿主栈自理（TokenInterceptor、401 刷新重放），模块不碰
  * - 终止：`ServerResponse.loadMoreKey == null`（ListResponse.java:14）或空页/重复游标/页数上限
  *
@@ -71,11 +71,11 @@ object FetchEngine {
     }
 
     private fun fetchAll(loader: ClassLoader, username: String) {
-        val kuBClazz = loader.loadClass("ku.b")
-        // 静态单例字段名是混淆产物（jadx 显示的 f36739a 非真名），按「static 且类型=ku.b」定位
+        val kuBClazz = loader.loadClass("au.b")
+        // 静态单例字段名是混淆产物（jadx 显示的 f6959a 非真名），按「static 且类型=au.b」定位
         val singletonField = kuBClazz.declaredFields.firstOrNull {
             java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == kuBClazz
-        } ?: throw IllegalStateException("ku.b singleton not found")
+        } ?: throw IllegalStateException("au.b singleton not found")
         singletonField.isAccessible = true
         val kuB = singletonField.get(null)
         val nMethod = kuB.javaClass.getMethod(

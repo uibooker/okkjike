@@ -21,14 +21,15 @@ import io.github.libxposed.api.XposedInterface
 /**
  * 把「圈子统计」插成个人页的真 tab 页（ViewPager 第 4 页 + 原生 tab）。
  *
- * 宿主结构（7.56.16 逆向：z1 / cp.e / no.c / ph.c）：
- * - z1（PersonalPagerPresenter）在 cp.e.B(TabLayout, RgViewPager, FM) 完成组装，
- *   cp.e.e(fragment, title, index) 是官方插页 API：adapter.addFragment(notify=true)
+ * 宿主结构（7.56.17 逆向：z1 / xo.e / io.c / kh.c）：
+ * - z1（PersonalPagerPresenter）在 xo.e.B(TabLayout, RgViewPager, FM) 完成组装，
+ *   xo.e.e(fragment, title, index) 是官方插页 API：adapter.addFragment(notify=true)
  *   + tabLayout.addTab(tab_with_badge 原生样式)，插完即与宿主页完全同权。
- * - 页面需是 po.c（RgFragment）实例，但模块 classloader 看不见宿主类、无法继承。
- *   借宿主最安静的 po.c 子类 ph.c（ScanTextResultFragment，79 行、无网络无观察者）
+ * - 页面需是 ko.c（RgFragment）实例，但模块 classloader 看不见宿主类、无法继承。
+ *   借宿主最安静的 ko.c 子类 kh.c（ScanTextResultFragment，79 行、无网络无观察者）
  *   当壳：newInstance 后 arguments 打标 kojike_page=true，再 hook
- *   po.c.F（视图模板方法，返回 KojikeStatsPage）与 ph.c.g0（初始化回调，置空）。
+ *   ko.c.F（视图模板方法，返回 KojikeStatsPage）与 kh.c.g0（初始化回调，置空）。
+ *   （7.56.16 的旧类名 cp.e / po.c / ph.c，升级 7.56.17 后混淆重排为 xo.e / ko.c / kh.c）
  *
  * B() 未命中（版本变动）时降级为悬浮 chip + 弹窗，保底可用。
  */
@@ -36,9 +37,9 @@ object ProfileUiHook {
 
     private const val FRAGMENT_CLASS = "com.ruguoapp.jike.bu.personal.ui.PersonalPagePostFragment"
     private const val PRESENTER_CLASS = "com.ruguoapp.jike.bu.personal.ui.z1"
-    private const val BASE_PRESENTER_CLASS = "cp.e"
-    private const val HOST_FRAGMENT_BASE = "po.c"
-    private const val SHELL_FRAGMENT_CLASS = "ph.c"
+    private const val BASE_PRESENTER_CLASS = "xo.e"
+    private const val HOST_FRAGMENT_BASE = "ko.c"
+    private const val SHELL_FRAGMENT_CLASS = "kh.c"
     private const val TAB_TITLE = "统计"
     private const val MARK_ARG = "kojike_page"
     private const val CHIP_TAG = "kojike_stats_chip"
