@@ -1,0 +1,21 @@
+.fakehome/
+.gradle-home/
+.gradle/
+.jadxhome/
+.kotlin/
+.xdg-config/
+# 本地产物：逆向用 APK、实机验证截图、沙箱生成的 debug keystore，一律不推送
+local/
+.DS_Store
+apk/
+
+# 构建产物与本地配置
+app/build/
+build/
+local.properties
+
+web/recon/
+web/extension/*.zip
+
+# 个人用的推广文案草稿，不入库
+PROMO.md
