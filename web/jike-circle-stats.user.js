@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         即刻圈子统计
 // @namespace    io.github.booker.kojike
-// @version      1.0.0
+// @version      1.0.1
 // @description  在即刻网页版统计当前登录用户在哪些圈子发过动态、各发了多少条
 // @match        https://web.okjike.com/*
 // @run-at       document-start
@@ -801,13 +801,16 @@
     }
     // 边缘拖拽调尺寸：命中面板左缘 10px 拖宽、上缘 10px 拖高；面板每次重绘都重新挂监听
     panel.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return; // 仅左键 / 触摸
       const rect = panel.getBoundingClientRect();
       const nearLeft = e.clientX - rect.left < 10;
       const nearTop = e.clientY - rect.top < 10;
       if (!nearLeft && !nearTop) return;
       e.preventDefault();
       const sx = e.clientX, sy = e.clientY, sw = panel.offsetWidth, sh = panel.offsetHeight;
+      let moved = false;
       const move = (ev) => {
+        if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 3) moved = true;
         if (nearLeft) {
           panelSize.w = Math.min(560, Math.max(300, sw + (sx - ev.clientX)));
           panel.style.width = `${panelSize.w}px`;
@@ -820,10 +823,18 @@
       const up = () => {
         removeEventListener('pointermove', move);
         removeEventListener('pointerup', up);
-        try { localStorage.setItem('kojike_panel_size', JSON.stringify(panelSize)) } catch { /* 忽略 */ }
+        removeEventListener('pointercancel', up);
+        if (moved) {
+          // 拖完浏览器还会在左缘的行/标题上补一个 click（会误触下钻）→ 捕获阶段吞掉这一次
+          const swallow = (ce) => { ce.stopPropagation(); ce.preventDefault(); };
+          addEventListener('click', swallow, true);
+          setTimeout(() => removeEventListener('click', swallow, true), 0);
+          try { localStorage.setItem('kojike_panel_size', JSON.stringify(panelSize)) } catch { /* 忽略 */ }
+        }
       };
       addEventListener('pointermove', move);
       addEventListener('pointerup', up);
+      addEventListener('pointercancel', up);
     });
     document.body.appendChild(panel);
   }

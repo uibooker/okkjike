@@ -38,12 +38,12 @@ jobs:
       - name: Build LSPosed module APK
         run: >
           ./gradlew assembleDebug
-          -PmoduleVersion=${{ env.MODULE_VERSION || '1.0.0' }}
-          -PmoduleVersionCode=${{ env.MODULE_VERSION_CODE || '10000' }}
+          -PmoduleVersion=${{ env.MODULE_VERSION || '1.0.1' }}
+          -PmoduleVersionCode=${{ env.MODULE_VERSION_CODE || '10001' }}
 
       - name: Stage artifacts
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk kojike-v${{ env.MODULE_VERSION || '1.0.0' }}.apk
+          cp app/build/outputs/apk/debug/app-debug.apk kojike-v${{ env.MODULE_VERSION || '1.0.1' }}.apk
 
       - name: Build Chrome extension zip
         run: |
