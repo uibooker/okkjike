@@ -10,9 +10,9 @@ android {
         applicationId = "io.github.booker.kojike"
         minSdk = 28
         targetSdk = 36
-        // CI 打 release 时用 tag 注入：-PmoduleVersion=1.0.1 -PmoduleVersionCode=10001
-        versionCode = (project.findProperty("moduleVersionCode") as String?)?.toInt() ?: 10001
-        versionName = (project.findProperty("moduleVersion") as String?) ?: "1.0.1"
+        // CI 打 release 时用 tag 注入：-PmoduleVersion=1.0.2 -PmoduleVersionCode=10002
+        versionCode = (project.findProperty("moduleVersionCode") as String?)?.toInt() ?: 10002
+        versionName = (project.findProperty("moduleVersion") as String?) ?: "1.0.2"
     }
 
     // 沙箱写不了 ~/.android，debug 签名指到 local/ 下已生成的 keystore（本地产物，不入库）

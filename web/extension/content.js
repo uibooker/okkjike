@@ -285,7 +285,7 @@
       </div>`).join('') + `</div>`;
   }
 
-  function lineSvg(topics) {
+  function lineSvg(topics, year) {
     // 按月聚合，画最近 12 个月，只画动态数 top5 的圈子
     const byMonth = new Map(); // 'YYYY-MM' -> { topicName: count }
     for (const t of topics) {
@@ -299,11 +299,17 @@
     }
     if (!byMonth.size) return `<div style="padding:24px 16px;text-align:center;color:#999">动态缺少日期信息，无法画折线图</div>`;
     const monthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const sorted = [...byMonth.keys()].sort();
-    const end = new Date(sorted[sorted.length - 1] + '-01T00:00:00');
-    const start = new Date(end); start.setMonth(start.getMonth() - 11);
-    const keys = [];
-    for (const d = new Date(start); d <= end; d.setMonth(d.getMonth() + 1)) keys.push(monthKey(d));
+    let keys;
+    if (year) {
+      // 年视图：固定该年 1–12 月（没发动态的月份为 0）
+      keys = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
+    } else {
+      const sorted = [...byMonth.keys()].sort();
+      const end = new Date(sorted[sorted.length - 1] + '-01T00:00:00');
+      const start = new Date(end); start.setMonth(start.getMonth() - 11);
+      keys = [];
+      for (const d = new Date(start); d <= end; d.setMonth(d.getMonth() + 1)) keys.push(monthKey(d));
+    }
     const top5 = topics.slice(0, 5);
     const W = 328, H = 170, pl = 30, pr = 10, pt = 12, pb = 22;
     const maxY = Math.max(1, ...keys.map((k) => top5.reduce((s, t) => s + (byMonth.get(k)?.[t.name] || 0), 0)));
@@ -404,36 +410,45 @@
       <div style="padding:2px 4px 0">${legend}</div></div>`;
   }
 
+  // 某一年各圈子的条数（图表用，按条数降序；posts 留给折线图按月聚合）
+  function yearTopicsOf(topics, year) {
+    const out = [];
+    for (const t of topics) {
+      const posts = t.posts.filter((p) => (p.date || '').startsWith(year));
+      if (posts.length) out.push({ name: t.name, count: posts.length, posts });
+    }
+    return out.sort((a, b) => b.count - a.count);
+  }
+
   function yearPostsView(topics, year) {
     const posts = topics.flatMap((t) => t.posts)
       .filter((p) => (p.date || '').startsWith(year))
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
     if (!posts.length) return { html: `<div style="padding:24px 16px;text-align:center;color:#999">${esc(year)} 年暂无明细</div>`, count: 0 };
-    const byTopic = new Map();
-    for (const p of posts) byTopic.set(p.topic, (byTopic.get(p.topic) || 0) + 1);
-    const sortedTopics = [...byTopic.entries()].sort((a, b) => b[1] - a[1]);
-    const summary = sortedTopics
-      .slice(0, 6)
-      // 胶囊可点击：下钻「该年 × 该圈子」交叉明细
-      .map(([name, n]) => `<span class="kojike-ytopic" data-topic="${esc(name)}" style="cursor:pointer">${tagHtml(name).replace('max-width:250px', 'max-width:170px')}${countHtml(n)}</span>`)
-      .join('');
-    // 年视图的图表：这一年的动态按圈子分布（柱状图，复用主图表；超过 10 个圈子可展开全部）
-    const yearTopics = sortedTopics.map(([name, count]) => ({ name, count }));
-    const chart = barsHtml(yearTopics, barsShowAll);
-    const barsToggle = yearTopics.length > 10
+    const yearTopics = yearTopicsOf(topics, year);
+    // 年视图的图表：这一年的动态按圈子分布；类型（饼图/柱状图/折线图）和主图表共用同一份选择
+    const type = chartType();
+    const chart = type === 'pie' ? pieSvg(yearTopics) : type === 'line' ? lineSvg(yearTopics, year) : barsHtml(yearTopics, barsShowAll);
+    const typeOpts = [['pie', '饼图'], ['bars', '柱状图'], ['line', '折线图']]
+      .map(([v, label]) => `<option value="${v}" ${type === v ? 'selected' : ''}>${label}</option>`).join('');
+    const typeSel = `<label style="display:inline-flex;align-items:center;gap:4px;color:#999;font-size:12px;flex:none">图表
+      <select id="kojike-year-chart-type" style="border:1px solid #e3e5e8;border-radius:8px;padding:3px 6px;font-size:12px;color:#333;background:#fff">${typeOpts}</select></label>`;
+    const barsToggle = type === 'bars' && yearTopics.length > 10
       ? `<div style="padding:0 16px 10px;text-align:center;color:#999;font-size:12px">${barsShowAll
           ? `已展开全部 ${yearTopics.length} 个圈子 · `
           : `只画前 10 个圈子，其余合并为「其他」 · `}<span id="kojike-bars-toggle" style="color:${JIKE_BLUE};font-weight:600;cursor:pointer">${barsShowAll ? '收起，只看前 10' : `展开全部 ${yearTopics.length} 个圈子`}</span></div>`
       : '';
     const chartBlock = `<div style="border-bottom:1px solid #f5f5f5;padding-bottom:4px">
-      <div style="padding:12px 16px 0;color:#999;font-size:12px">圈子分布 · ${posts.length} 条动态 · ${yearTopics.length} 个圈子</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px 0">
+        <span style="color:#999;font-size:12px">圈子分布 · ${posts.length} 条动态 · ${yearTopics.length} 个圈子</span>${typeSel}
+      </div>
       ${chart}${barsToggle}</div>`;
     const cards = posts.map((p) => `
       <div class="kojike-post" data-id="${esc(p.id)}" data-type="${esc(p.type)}" style="margin:8px 12px;padding:10px 12px;background:#f7f8fa;border-radius:10px;cursor:pointer">
         <div style="color:#999;font-size:11px;margin-bottom:3px">${esc((p.date || '').slice(0, 10) || '日期未知')} · ${esc(p.topic)}</div>
         <div style="overflow:hidden">${esc(p.content || '〈无文字内容〉')}</div>
       </div>`).join('');
-    return { html: `${chartBlock}<div style="display:flex;flex-wrap:wrap;gap:6px 2px;padding:10px 16px 2px;border-bottom:1px solid #f5f5f5">${summary}</div>${cards}`, count: posts.length };
+    return { html: `${chartBlock}${cards}`, count: posts.length };
   }
 
   // 圈子详情内的按年分布图：哪年发得多一眼可见，点击柱 = 只看该年（再点取消）
@@ -766,20 +781,27 @@
       renderPanel(); syncViewingUser();
     };
     if (panelView.mode === 'year') {
-      // 年度明细：标题返回图表，卡片跳详情；圈子胶囊下钻「该年 × 该圈子」
+      // 年度明细：标题返回图表，卡片跳详情；图表点圈子 → 该年 × 该圈子明细
+      const year = panelView.year;
       panel.querySelector('#kojike-title').onclick = () => { panelView = { mode: 'chart' }; renderPanel(); };
       panel.querySelectorAll('.kojike-post').forEach((el) => {
         el.onclick = () => goDetail(el.dataset.type, el.dataset.id);
       });
-      panel.querySelectorAll('.kojike-ytopic').forEach((el) => {
-        el.onclick = () => { panelView = { mode: 'posts', topic: el.dataset.topic, year: panelView.year, back: { mode: 'year', year: panelView.year } }; renderPanel(); };
+      panel.querySelector('#kojike-year-chart-type')?.addEventListener('change', (e) => { setChartType(e.target.value); renderPanel(); });
+      const openYearTopic = (name) => {
+        if (name && name !== '其他') { panelView = { mode: 'posts', topic: name, year, back: { mode: 'year', year } }; renderPanel(); }
+      };
+      // 饼图扇区/图例（该年 top8 切片）→ 该年 × 该圈子明细
+      const yearTopics = yearTopicsOf(topics, year);
+      panel.querySelectorAll('.kojike-slice, .kojike-legend').forEach((el) => {
+        el.onclick = () => openYearTopic(sliceData(yearTopics, 8)[Number(el.dataset.i)]?.name);
       });
-      // 年视图柱状图：点圈子 → 该年 × 该圈子明细；「其他」/展开链接 → 展开全部圈子
+      // 柱状图：点圈子 → 该年 × 该圈子明细；「其他」/展开链接 → 展开全部圈子
       panel.querySelectorAll('.kojike-bar').forEach((el) => {
         el.onclick = () => {
           const name = el.dataset.name;
           if (name === '其他') { barsShowAll = true; renderPanel(); return; }
-          if (name) { panelView = { mode: 'posts', topic: name, year: panelView.year, back: { mode: 'year', year: panelView.year } }; renderPanel(); }
+          openYearTopic(name);
         };
       });
       panel.querySelector('#kojike-bars-toggle')?.addEventListener('click', () => { barsShowAll = !barsShowAll; renderPanel(); });
