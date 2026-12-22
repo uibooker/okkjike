@@ -577,7 +577,7 @@
     if (!viewingUser) {
       showNavHint(pageUser()
         ? '网页版只支持统计当前登录用户，请进入自己的个人主页'
-        : '请先进入自己的个人主页，再查看圈子统计');
+        : '请先进入自己的个人主页，再查看圈子有数');
       return;
     }
     panelOpen = true;
@@ -592,7 +592,7 @@
       navEntry = document.createElement('div');
       navEntry.id = 'kojike-nav-entry';
       navEntry.style.cssText = 'position:absolute;z-index:2;';
-      navEntry.innerHTML = `<div class="kojike-nav-btn" role="button" tabindex="0" title="圈子统计" aria-label="圈子统计"
+      navEntry.innerHTML = `<div class="kojike-nav-btn" role="button" tabindex="0" title="圈子有数" aria-label="圈子有数"
         style="width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .15s">${NAV_ICON}</div>`;
       const btn = navEntry.querySelector('.kojike-nav-btn');
       btn.addEventListener('click', openFromNav);
@@ -612,7 +612,7 @@
     }
     // 原来 chip 上的「N 条」并进 tooltip，不占界面
     const btn = navEntry.querySelector('.kojike-nav-btn');
-    btn.title = viewingUser ? `圈子统计 · ${statsOf(viewingUser).total} 条` : '圈子统计';
+    btn.title = viewingUser ? `圈子有数 · ${statsOf(viewingUser).total} 条` : '圈子有数';
     navEntry.classList.toggle('kojike-nav-active', panelOpen && !!viewingUser);
   }
 
@@ -648,7 +648,7 @@
     if (panelSize.h) panel.style.maxHeight = `${panelSize.h}px`;
 
     let bodyHtml;
-    let title = `圈子统计 · 共 ${total} 条动态`;
+    let title = `圈子有数 · 共 ${total} 条动态`;
     if (panelView.mode === 'year') {
       title = `📅 ${panelView.year} 年动态`;
       const { html } = yearPostsView(topics, panelView.year);

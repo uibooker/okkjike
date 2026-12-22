@@ -4,6 +4,6 @@
     <!-- ImPad 式无 UI 模块：无 launcher activity，装上即在 LSPosed 中生效 -->
     <application
         android:allowBackup="false"
-        android:label="KojikeStats" />
+        android:label="圈子有数" />
 
 </manifest>

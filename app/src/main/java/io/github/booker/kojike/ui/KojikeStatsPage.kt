@@ -23,7 +23,7 @@ import io.github.booker.kojike.stats.FetchEngine
 import io.github.booker.kojike.stats.TopicStatsStore
 
 /**
- * 「圈子统计」页视图：挂在宿主 kh.c（ScanTextResultFragment，79 行的安静壳，7.56.17）实例上。
+ * 「圈子有数」页视图：挂在宿主 kh.c（ScanTextResultFragment，79 行的安静壳，7.56.17）实例上。
  *
  * 由 ProfileUiHook 拦截 ko.c.F 为标记实例返回本视图；两级结构：
  * 圈子列表 → 圈子动态明细（点卡片跳宿主「即刻动态」详情页）。
@@ -69,7 +69,7 @@ class KojikeStatsPage(private val context: Context) {
         }
         // header（横向排列互不重叠）：标题 | 全量统计 | 进度 | 刷新
         val title = TextView(context).apply {
-            text = "统计"
+            text = "圈子有数"
             textSize = 16f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(primary)
@@ -139,7 +139,7 @@ class KojikeStatsPage(private val context: Context) {
         val primary = themeColor(android.R.attr.textColorPrimary, Color.BLACK)
         val secondary = themeColor(android.R.attr.textColorSecondary, primary)
         body.tag = LEVEL_TOPICS
-        titleView?.text = "统计"
+        titleView?.text = "圈子有数"
         refreshView?.text = "刷新"
         titleView?.setOnClickListener(null)
         body.removeAllViews()
@@ -342,7 +342,7 @@ class KojikeStatsPage(private val context: Context) {
             )
             box.addView(
                 TextView(context).apply {
-                    text = "确定清空当前全部圈子统计吗？"
+                    text = "确定清空当前全部统计吗？"
                     textSize = 14f
                     setTextColor(0xFF666666.toInt())
                     setPadding(0, dp(12), 0, 0)

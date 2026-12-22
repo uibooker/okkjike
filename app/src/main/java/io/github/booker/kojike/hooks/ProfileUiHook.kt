@@ -19,7 +19,7 @@ import java.lang.ref.WeakReference
 import io.github.libxposed.api.XposedInterface
 
 /**
- * 把「圈子统计」插成个人页的真 tab 页（ViewPager 第 4 页 + 原生 tab）。
+ * 把「圈子有数」插成个人页的真 tab 页（ViewPager 第 4 页 + 原生 tab）。
  *
  * 宿主结构（7.56.17 逆向：z1 / xo.e / io.c / kh.c）：
  * - z1（PersonalPagerPresenter）在 xo.e.B(TabLayout, RgViewPager, FM) 完成组装，
@@ -40,7 +40,7 @@ object ProfileUiHook {
     private const val BASE_PRESENTER_CLASS = "xo.e"
     private const val HOST_FRAGMENT_BASE = "ko.c"
     private const val SHELL_FRAGMENT_CLASS = "kh.c"
-    private const val TAB_TITLE = "统计"
+    private const val TAB_TITLE = "有数"
     private const val MARK_ARG = "kojike_page"
     private const val CHIP_TAG = "kojike_stats_chip"
 
@@ -50,7 +50,7 @@ object ProfileUiHook {
     @Volatile
     private var statsPageRef: WeakReference<KojikeStatsPage>? = null
 
-    /** 是否统计 tab 的标题（tv_tab_title 且文本为「统计」）。 */
+    /** 是否有数 tab 的标题（tv_tab_title 且文本为「有数」）。 */
     private fun isStatsTabTitle(view: TextView): Boolean =
         view.text == TAB_TITLE
 
@@ -271,7 +271,7 @@ object ProfileUiHook {
         val chip = TextView(activity)
         chip.id = View.generateViewId()
         chip.tag = CHIP_TAG
-        chip.text = "📊 圈子统计"
+        chip.text = "📊 圈子有数"
         chip.setTextColor(Color.WHITE)
         chip.typeface = Typeface.DEFAULT_BOLD
         chip.textSize = 14f
@@ -295,7 +295,7 @@ object ProfileUiHook {
             }
         }
         AlertDialog.Builder(activity)
-            .setTitle("圈子动态统计")
+            .setTitle("圈子有数")
             .setMessage(message)
             .setNeutralButton("清空该用户统计") { dialog, _ ->
                 TopicStatsStore.clear(username)
