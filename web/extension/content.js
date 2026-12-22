@@ -149,6 +149,8 @@
   let viewingUser = null;
   // 两级视图：topics=圈子列表（一级），posts=某圈子动态明细（二级），对应 App 版统计页结构
   let panelView = { mode: 'topics' };
+  // 柱状图默认 top10 + 「其他」；展开后显示全部圈子（饼图/折线图仍各按 topN）
+  let barsShowAll = false;
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -270,11 +272,11 @@
       <div style="text-align:left;padding:6px 12px 10px">${legend}</div></div>`;
   }
 
-  function barsHtml(topics) {
-    const data = sliceData(topics, 10);
+  function barsHtml(topics, showAll = false) {
+    const data = showAll ? topics.map((t) => ({ name: t.name, count: t.count })) : sliceData(topics, 10);
     const max = Math.max(...data.map((d) => d.count), 1);
     return `<div style="padding:10px 14px 12px">` + data.map((d, i) => `
-      <div class="kojike-bar" data-i="${i}" style="display:flex;align-items:center;gap:8px;margin:7px 0;cursor:pointer">
+      <div class="kojike-bar" data-name="${esc(d.name)}" style="display:flex;align-items:center;gap:8px;margin:7px 0;cursor:pointer">
         <span style="flex:0 0 96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#555;text-align:right">${esc(d.name)}</span>
         <span style="flex:1;height:14px;background:#f0f1f3;border-radius:7px;overflow:hidden">
           <i style="display:block;height:100%;width:${(d.count / max * 100).toFixed(1)}%;background:${d.name === NO_TOPIC ? NO_TOPIC_COLOR : PALETTE[i % PALETTE.length]};border-radius:7px"></i>
@@ -409,17 +411,29 @@
     if (!posts.length) return { html: `<div style="padding:24px 16px;text-align:center;color:#999">${esc(year)} 年暂无明细</div>`, count: 0 };
     const byTopic = new Map();
     for (const p of posts) byTopic.set(p.topic, (byTopic.get(p.topic) || 0) + 1);
-    const summary = [...byTopic.entries()].sort((a, b) => b[1] - a[1])
+    const sortedTopics = [...byTopic.entries()].sort((a, b) => b[1] - a[1]);
+    const summary = sortedTopics
       .slice(0, 6)
       // 胶囊可点击：下钻「该年 × 该圈子」交叉明细
       .map(([name, n]) => `<span class="kojike-ytopic" data-topic="${esc(name)}" style="cursor:pointer">${tagHtml(name).replace('max-width:250px', 'max-width:170px')}${countHtml(n)}</span>`)
       .join('');
+    // 年视图的图表：这一年的动态按圈子分布（柱状图，复用主图表；超过 10 个圈子可展开全部）
+    const yearTopics = sortedTopics.map(([name, count]) => ({ name, count }));
+    const chart = barsHtml(yearTopics, barsShowAll);
+    const barsToggle = yearTopics.length > 10
+      ? `<div style="padding:0 16px 10px;text-align:center;color:#999;font-size:12px">${barsShowAll
+          ? `已展开全部 ${yearTopics.length} 个圈子 · `
+          : `只画前 10 个圈子，其余合并为「其他」 · `}<span id="kojike-bars-toggle" style="color:${JIKE_BLUE};font-weight:600;cursor:pointer">${barsShowAll ? '收起，只看前 10' : `展开全部 ${yearTopics.length} 个圈子`}</span></div>`
+      : '';
+    const chartBlock = `<div style="border-bottom:1px solid #f5f5f5;padding-bottom:4px">
+      <div style="padding:12px 16px 0;color:#999;font-size:12px">圈子分布 · ${posts.length} 条动态 · ${yearTopics.length} 个圈子</div>
+      ${chart}${barsToggle}</div>`;
     const cards = posts.map((p) => `
       <div class="kojike-post" data-id="${esc(p.id)}" data-type="${esc(p.type)}" style="margin:8px 12px;padding:10px 12px;background:#f7f8fa;border-radius:10px;cursor:pointer">
         <div style="color:#999;font-size:11px;margin-bottom:3px">${esc((p.date || '').slice(0, 10) || '日期未知')} · ${esc(p.topic)}</div>
         <div style="overflow:hidden">${esc(p.content || '〈无文字内容〉')}</div>
       </div>`).join('');
-    return { html: `<div style="display:flex;flex-wrap:wrap;gap:6px 2px;padding:10px 16px 2px;border-bottom:1px solid #f5f5f5">${summary}</div>${cards}`, count: posts.length };
+    return { html: `${chartBlock}<div style="display:flex;flex-wrap:wrap;gap:6px 2px;padding:10px 16px 2px;border-bottom:1px solid #f5f5f5">${summary}</div>${cards}`, count: posts.length };
   }
 
   // 圈子详情内的按年分布图：哪年发得多一眼可见，点击柱 = 只看该年（再点取消）
@@ -657,7 +671,14 @@
       const type = chartType();
       const d = dim();
       title = '📈 图表统计';
-      const body = d === 'years' ? yearStackSvg(topics) : type === 'pie' ? pieSvg(topics) : type === 'bars' ? barsHtml(topics) : lineSvg(topics);
+      const barsAll = d === 'topics' && type === 'bars' && barsShowAll;
+      const body = d === 'years' ? yearStackSvg(topics) : type === 'pie' ? pieSvg(topics) : type === 'bars' ? barsHtml(topics, barsAll) : lineSvg(topics);
+      // 柱状图只画前 10 个圈子，其余合并为「其他」；超过 10 个时可展开全部
+      const barsToggle = d === 'topics' && type === 'bars' && topics.length > 10
+        ? `<div style="padding:0 16px 10px;text-align:center;color:#999;font-size:12px">${barsAll
+            ? `已展开全部 ${topics.length} 个圈子 · `
+            : `只画前 10 个圈子，其余合并为「其他」 · `}<span id="kojike-bars-toggle" style="color:${JIKE_BLUE};font-weight:600;cursor:pointer">${barsAll ? '收起，只看前 10' : `展开全部 ${topics.length} 个圈子`}</span></div>`
+        : '';
       const dimOpts = [['topics', '按圈子'], ['years', '按年']]
         .map(([v, label]) => `<option value="${v}" ${d === v ? 'selected' : ''}>${label}</option>`).join('');
       const dimSel = `<label style="display:inline-flex;align-items:center;gap:4px;color:#999;font-size:12px">统计维度
@@ -673,7 +694,7 @@
         : `<span style="color:#bbb;font-size:12px">按年份·堆叠</span>`;
       bodyHtml = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 12px 0;color:#999;font-size:12px">
           ${dimSel}${typeSel}
-        </div>${body}`;
+        </div>${body}${barsToggle}`;
     } else if (panelView.mode === 'posts') {
       const t = topics.find((x) => x.name === panelView.topic);
       const fy = panelView.year;
@@ -753,15 +774,33 @@
       panel.querySelectorAll('.kojike-ytopic').forEach((el) => {
         el.onclick = () => { panelView = { mode: 'posts', topic: el.dataset.topic, year: panelView.year, back: { mode: 'year', year: panelView.year } }; renderPanel(); };
       });
+      // 年视图柱状图：点圈子 → 该年 × 该圈子明细；「其他」/展开链接 → 展开全部圈子
+      panel.querySelectorAll('.kojike-bar').forEach((el) => {
+        el.onclick = () => {
+          const name = el.dataset.name;
+          if (name === '其他') { barsShowAll = true; renderPanel(); return; }
+          if (name) { panelView = { mode: 'posts', topic: name, year: panelView.year, back: { mode: 'year', year: panelView.year } }; renderPanel(); }
+        };
+      });
+      panel.querySelector('#kojike-bars-toggle')?.addEventListener('click', () => { barsShowAll = !barsShowAll; renderPanel(); });
     } else if (panelView.mode === 'chart') {
-      // 饼图扇区/图例、柱状图行点击 → 该圈子明细（「其他」除外）；年度柱点击 → 该年明细
+      // 饼图扇区/图例点击 → 该圈子明细（「其他」除外）
       const openTopic = (i) => {
-        const name = sliceData(topics, chartType() === 'bars' ? 10 : 8)[i]?.name;
+        const name = sliceData(topics, 8)[i]?.name;
         if (name && name !== '其他') { panelView = { mode: 'posts', topic: name }; renderPanel(); }
       };
-      panel.querySelectorAll('.kojike-slice, .kojike-legend, .kojike-bar').forEach((el) => {
+      panel.querySelectorAll('.kojike-slice, .kojike-legend').forEach((el) => {
         el.onclick = () => openTopic(Number(el.dataset.i));
       });
+      // 柱状图行：data-name 是真实圈子名（展开后是全部 topics）；「其他」→ 展开全部
+      panel.querySelectorAll('.kojike-bar').forEach((el) => {
+        el.onclick = () => {
+          const name = el.dataset.name;
+          if (name === '其他') { barsShowAll = true; renderPanel(); return; }
+          if (name) { panelView = { mode: 'posts', topic: name }; renderPanel(); }
+        };
+      });
+      panel.querySelector('#kojike-bars-toggle')?.addEventListener('click', () => { barsShowAll = !barsShowAll; renderPanel(); });
       panel.querySelectorAll('.kojike-yearbar').forEach((el) => {
         el.onclick = () => { panelView = { mode: 'year', year: el.dataset.y }; renderPanel(); };
       });
