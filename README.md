@@ -46,7 +46,7 @@ cd web/extension && node build.mjs
 推送 `v*` 标签触发 GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）自动构建 APK 与扩展 zip 并发布到 Release：
 
 ```bash
-git tag v1.0.1 && git push origin v1.0.1
+git tag v1.0.0 && git push origin v1.0.0
 ```
 
 版本号从 tag 注入构建（`moduleVersion` / `moduleVersionCode`），无需手改 gradle。

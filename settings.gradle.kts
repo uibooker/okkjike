@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "KojikeStats"
+rootProject.name = "okkjike"
 include(":app")
