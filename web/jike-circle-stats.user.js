@@ -3,6 +3,8 @@
 // @namespace    io.github.booker.kojike
 // @version      1.0.2
 // @description  在即刻网页版统计当前登录用户在哪些圈子发过动态、各发了多少条
+// @updateURL    https://raw.githubusercontent.com/uibooker/okkjike/master/web/jike-circle-stats.user.js
+// @downloadURL  https://raw.githubusercontent.com/uibooker/okkjike/master/web/jike-circle-stats.user.js
 // @match        https://web.okjike.com/*
 // @run-at       document-start
 // @grant        none
