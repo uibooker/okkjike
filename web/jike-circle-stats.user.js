@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         圈子有数
 // @namespace    io.github.booker.kojike
-// @version      1.0.2
+// @version      1.0.3
 // @description  在即刻网页版统计当前登录用户在哪些圈子发过动态、各发了多少条
 // @updateURL    https://raw.githubusercontent.com/uibooker/okkjike/master/web/jike-circle-stats.user.js
 // @downloadURL  https://raw.githubusercontent.com/uibooker/okkjike/master/web/jike-circle-stats.user.js
@@ -156,8 +156,16 @@
   }
 
   // ---------- UI ----------
-  let panelOpen = false;
+  // 网页版的「统计」是挂在宿主个人页 tablist 上的伪 tab：URL 用 ?tab=stats 标记，内容内联渲染在 route Outlet 的位置
   let viewingUser = null;
+  let statsTabEl = null;
+  let statsTabContainer = null;
+  let statsTabHost = null;
+  let statsTabHostDisplay = '';
+  let statsTabActive = false;
+  const statsTabRequested = () => {
+    try { return new URLSearchParams(location.search).get('tab') === 'stats'; } catch { return false; }
+  };
   // 两级视图：topics=圈子列表（一级），posts=某圈子动态明细（二级），对应 App 版统计页结构
   let panelView = { mode: 'topics' };
   // 柱状图默认 top10 + 「其他」；展开后显示全部圈子（饼图/折线图仍各按 topN）
@@ -576,13 +584,16 @@
     }
   }
 
-  // 当前登录用户自己的 /u/ 页面（含动态详情页）→ viewingUser + 导航栏入口。
+  // 当前登录用户自己的 /u/ 页面（含动态详情页）→ viewingUser + 导航栏入口 + 统计 tab 同步。
   // v0.8.1 起去掉右下角悬浮 chip，左侧导航栏入口是唯一入口。
   // v1.0.0 起网页版只支持当前登录用户自己的统计（App 版仍支持任意用户）。
   function syncViewingUser() {
     const user = pageUser();
-    viewingUser = user && user === loginUsername() ? user : null;
+    const next = user && user === loginUsername() ? user : null;
+    if (next !== viewingUser) { panelView = { mode: 'topics' }; barsShowAll = false; }
+    viewingUser = next;
     renderNavEntry();
+    syncStatsTabDom();
   }
 
   // ---------- 左侧导航栏入口 ----------
@@ -614,14 +625,10 @@
 
   const openFromNav = () => {
     syncViewingUser(); // 侧栏可能晚于首屏出现，点击时重算一次，避免 viewingUser 还是 null
-    if (!viewingUser) {
-      showNavHint(pageUser()
-        ? '网页版只支持统计当前登录用户，请进入自己的个人主页'
-        : '请先进入自己的个人主页，再查看圈子有数');
-      return;
-    }
-    panelOpen = true;
-    renderPanel();
+    if (viewingUser) { goStatsTab(viewingUser); return; }
+    const me = loginUsername(); // 左栏入口 = 快捷方式：任何页面都能跳到自己的统计 tab
+    if (me) { goStatsTab(me); return; }
+    showNavHint('请先进入自己的个人主页，再查看圈子有数');
   };
 
   function renderNavEntry() {
@@ -653,7 +660,7 @@
     // 原来 chip 上的「N 条」并进 tooltip，不占界面
     const btn = navEntry.querySelector('.kojike-nav-btn');
     btn.title = viewingUser ? `圈子有数 · ${statsOf(viewingUser).total} 条` : '圈子有数';
-    navEntry.classList.toggle('kojike-nav-active', panelOpen && !!viewingUser);
+    navEntry.classList.toggle('kojike-nav-active', statsTabActive);
   }
 
   // 扇区/图例/列表行的 hover 反馈（SVG 内联元素无 :hover 以外的廉价方案）
@@ -667,25 +674,168 @@
     document.head.appendChild(s);
   };
 
-  function renderPanel() {
-    document.getElementById('kojike-stats-panel')?.remove();
-    navEntry?.classList.toggle('kojike-nav-active', panelOpen && !!viewingUser);
-    if (!panelOpen || !viewingUser) return;
-    const { total, topics } = statsOf(viewingUser);
+  // ---------- 个人页「统计」伪 tab ----------
+  // 宿主 tab 是 TanStack Router 的路由链接（routeId 决定 active），没有统计路由。
+  // 这里克隆一个 tab 挂到 tablist 末尾，用 ?tab=stats 标记：隐藏 route Outlet，在同样位置内联渲染统计内容。
+  const STATS_TAB_LABEL = '有数';
+  const getProfileTabList = () => {
+    const a = document.querySelector('[role="tab"][href^="/u/"]');
+    return a ? a.closest('[role="tablist"]') : null;
+  };
 
-    const panel = document.createElement('div');
-    panel.id = 'kojike-stats-panel';
-    Object.assign(panel.style, {
-      position: 'fixed', right: '18px', bottom: '64px', zIndex: '2147483000',
-      width: '360px', maxHeight: '70vh', overflowY: 'auto',
-      background: '#fff', borderRadius: '16px', boxShadow: '0 8px 32px rgba(0,0,0,.22)',
-      font: '13px/1.5 -apple-system, sans-serif', color: '#333',
+  function ensureStatsTabEl(list) {
+    if (statsTabEl && statsTabEl.isConnected && statsTabEl.parentElement === list) return;
+    statsTabEl?.remove();
+    statsTabEl = null;
+    const model = [...list.querySelectorAll('[role="tab"]')].find((t) => (t.getAttribute('href') || '').startsWith('/u/'));
+    if (!model) return;
+    const el = model.cloneNode(true);
+    el.removeAttribute('href');
+    el.removeAttribute('id');
+    el.removeAttribute('aria-controls');
+    el.removeAttribute('aria-current');
+    el.removeAttribute('data-status');
+    el.setAttribute('aria-selected', 'false');
+    el.setAttribute('data-active', 'false');
+    el.classList.remove('active');
+    el.tabIndex = -1;
+    const label = el.querySelector('.mantine-Tabs-tabLabel');
+    if (label) label.textContent = STATS_TAB_LABEL; else el.textContent = STATS_TAB_LABEL;
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (viewingUser) goStatsTab(viewingUser);
     });
-    // 记忆的面板尺寸：左缘拖宽、上缘拖高（朋友反馈 #3：看长列表想一屏显示更多）
-    let panelSize = {};
-    try { panelSize = JSON.parse(localStorage.getItem('kojike_panel_size')) || {} } catch { /* 忽略 */ }
-    if (panelSize.w) panel.style.width = `${panelSize.w}px`;
-    if (panelSize.h) panel.style.maxHeight = `${panelSize.h}px`;
+    el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (viewingUser) goStatsTab(viewingUser); }
+    });
+    list.appendChild(el);
+    statsTabEl = el;
+  }
+
+  const goStatsTab = (user) => {
+    const target = `/u/${encodeURIComponent(user)}?tab=stats`;
+    if (location.pathname + location.search !== target) {
+      history.pushState({}, '', target);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    } else {
+      syncStatsTabDom();
+    }
+  };
+
+  const restoreStatsTabHost = () => {
+    if (!statsTabHost) return;
+    statsTabHost.style.display = statsTabHostDisplay;
+    statsTabHost = null;
+  };
+
+  const syncStatsTabAttrs = (list, active) => {
+    const hostTabs = [...list.querySelectorAll('[role="tab"]')].filter((t) => t !== statsTabEl);
+    if (active) {
+      hostTabs.forEach((t) => {
+        t.setAttribute('aria-selected', 'false');
+        t.removeAttribute('data-active');
+        t.removeAttribute('aria-current');
+        t.classList.remove('active');
+        t.tabIndex = -1;
+      });
+      if (statsTabEl) {
+        statsTabEl.setAttribute('aria-selected', 'true');
+        statsTabEl.setAttribute('data-active', 'true');
+        statsTabEl.classList.add('active');
+        statsTabEl.tabIndex = 0;
+      }
+    } else {
+      if (statsTabEl) {
+        statsTabEl.setAttribute('aria-selected', 'false');
+        statsTabEl.removeAttribute('data-active');
+        statsTabEl.classList.remove('active');
+        statsTabEl.tabIndex = -1;
+      }
+      // 从统计 tab 切回同一个 routeId 的「动态」（pathname 没变）时 React 不会重新设置 active，按 href 手动恢复
+      const path = (location.pathname.replace(/\/+$/, '') || '/');
+      hostTabs.forEach((t) => {
+        const href = (t.getAttribute('href') || '').replace(/\/+$/, '') || '/';
+        const on = href === path;
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        if (on) t.setAttribute('data-active', 'true'); else t.removeAttribute('data-active');
+        t.classList.toggle('active', on);
+        if (on) { t.setAttribute('aria-current', 'page'); t.setAttribute('data-status', 'active'); }
+        else { t.removeAttribute('aria-current'); t.removeAttribute('data-status'); }
+        t.tabIndex = on ? 0 : -1;
+      });
+    }
+  };
+
+  // 宿主的 route Outlet：section 里除了 Tabs 根节点和我们的容器之外的那块。
+  // 不能直接用 nextElementSibling：切走再切回时 React 可能把 Outlet 换成新节点并排到我们容器后面，
+  // 那样 nextElementSibling 会变成自家容器 → 会把统计内容当宿主内容隐藏，露出「动态」。
+  const findStatsTabOutlet = (list) => {
+    const root = list?.parentElement;
+    const section = root?.parentElement;
+    if (!section) return null;
+    for (const c of section.children) {
+      if (c === root || c.id === 'kojike-stats-tab') continue;
+      return c;
+    }
+    return null;
+  };
+
+  function syncStatsTabDom() {
+    const list = getProfileTabList();
+    if (!list || !viewingUser) {
+      restoreStatsTabHost();
+      statsTabContainer?.remove();
+      statsTabContainer = null;
+      statsTabEl?.remove();
+      statsTabEl = null;
+      statsTabActive = false;
+      if (list) syncStatsTabAttrs(list, false);
+      navEntry?.classList.toggle('kojike-nav-active', false);
+      return;
+    }
+    ensureStatsTabEl(list);
+    if (!statsTabRequested()) {
+      restoreStatsTabHost();
+      statsTabContainer?.remove();
+      statsTabContainer = null;
+      statsTabActive = false;
+      syncStatsTabAttrs(list, false);
+      navEntry?.classList.toggle('kojike-nav-active', false);
+      return;
+    }
+    const outlet = findStatsTabOutlet(list);
+    if (!outlet || outlet === statsTabContainer) return;
+    if (statsTabHost !== outlet) {
+      restoreStatsTabHost();
+      statsTabHost = outlet;
+      statsTabHostDisplay = outlet.style.display;
+    }
+    if (statsTabContainer && statsTabContainer.isConnected) {
+      // 容器要始终紧跟在宿主 Outlet 后面（React 换过节点后顺序可能反过来）
+      if (outlet.nextElementSibling !== statsTabContainer) outlet.insertAdjacentElement('afterend', statsTabContainer);
+      statsTabContainer.style.display = '';
+    }
+    if (outlet.style.display !== 'none') outlet.style.display = 'none';
+    if (!statsTabContainer || !statsTabContainer.isConnected) {
+      const container = document.createElement('div');
+      container.id = 'kojike-stats-tab';
+      container.style.cssText = 'width:100%;box-sizing:border-box;padding-bottom:16px;font:13px/1.5 -apple-system, sans-serif;color:#333';
+      outlet.insertAdjacentElement('afterend', container);
+      statsTabContainer = container;
+      statsTabActive = true;
+      renderPanel();
+    }
+    statsTabActive = true;
+    syncStatsTabAttrs(list, true);
+    navEntry?.classList.toggle('kojike-nav-active', true);
+  }
+
+  function renderPanel() {
+    // 渲染进个人页 tab 内容区（#kojike-stats-tab）；不再有悬浮面板
+    if (!statsTabContainer || !viewingUser) return;
+    const panel = statsTabContainer;
+    const { total, topics } = statsOf(viewingUser);
 
     let bodyHtml;
     let title = `圈子有数 · 共 ${total} 条动态`;
@@ -752,7 +902,7 @@
         bodyHtml += `<div style="padding:6px 16px 10px;color:#999;font-size:12px">⏹ ${esc(fetchState.notice)}</div>`;
       }
       bodyHtml += `<div style="border-top:1px solid #f2f2f2;padding:8px 16px;color:#bbb;font-size:11px">
-        统计范围 = 已加载/已抓取的动态；「全量」自动翻页抓取该用户全部动态（限速约 1-2 条/秒）；拖面板左缘/上缘可调整大小</div>`;
+        统计范围 = 已加载/已抓取的动态；「全量」自动翻页抓取该用户全部动态（限速约 1-2 条/秒）</div>`;
     }
 
     const fetching = fetchState.running && fetchState.user === viewingUser;
@@ -768,7 +918,6 @@
           : `<span id="kojike-fetchall" style="color:${JIKE_BLUE};font-weight:600;cursor:pointer;white-space:nowrap">全量</span>`) : ''}
         ${panelView.mode === 'topics' && topics.length ? `<span id="kojike-chart" title="查看图表统计" style="color:#fff;background:${JIKE_BLUE};border-radius:12px;padding:3px 9px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;flex:none">📈 图表</span>` : ''}
         <span id="kojike-clear" style="color:#e5484d;cursor:pointer;flex:none">清空</span>
-        <span id="kojike-close" style="color:#999;cursor:pointer;padding:0 4px;flex:none">✕</span>
       </div>${bodyHtml}`;
     // 「‹ 返回」按视图层级回退：年度明细 → 图表；圈子明细 → 记住的来源（年度页或列表）；其余 → 列表
     panel.querySelector('#kojike-back')?.addEventListener('click', () => {
@@ -777,7 +926,6 @@
         : { mode: 'topics' };
       renderPanel();
     });
-    panel.querySelector('#kojike-close').onclick = () => { panelOpen = false; panelView = { mode: 'topics' }; renderPanel(); };
     panel.querySelector('#kojike-chart')?.addEventListener('click', () => { panelView = { mode: 'chart' }; renderPanel(); });
     panel.querySelector('#kojike-chart-dim')?.addEventListener('change', (e) => { setDim(e.target.value); renderPanel(); });
     panel.querySelector('#kojike-chart-type')?.addEventListener('change', (e) => { setChartType(e.target.value); renderPanel(); });
@@ -862,44 +1010,6 @@
         };
       });
     }
-    // 边缘拖拽调尺寸：命中面板左缘 10px 拖宽、上缘 10px 拖高；面板每次重绘都重新挂监听
-    panel.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return; // 仅左键 / 触摸
-      const rect = panel.getBoundingClientRect();
-      const nearLeft = e.clientX - rect.left < 10;
-      const nearTop = e.clientY - rect.top < 10;
-      if (!nearLeft && !nearTop) return;
-      e.preventDefault();
-      const sx = e.clientX, sy = e.clientY, sw = panel.offsetWidth, sh = panel.offsetHeight;
-      let moved = false;
-      const move = (ev) => {
-        if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 3) moved = true;
-        if (nearLeft) {
-          panelSize.w = Math.min(560, Math.max(300, sw + (sx - ev.clientX)));
-          panel.style.width = `${panelSize.w}px`;
-        }
-        if (nearTop) {
-          panelSize.h = Math.min(window.innerHeight - 90, Math.max(240, sh + (sy - ev.clientY)));
-          panel.style.maxHeight = `${panelSize.h}px`;
-        }
-      };
-      const up = () => {
-        removeEventListener('pointermove', move);
-        removeEventListener('pointerup', up);
-        removeEventListener('pointercancel', up);
-        if (moved) {
-          // 拖完浏览器还会在左缘的行/标题上补一个 click（会误触下钻）→ 捕获阶段吞掉这一次
-          const swallow = (ce) => { ce.stopPropagation(); ce.preventDefault(); };
-          addEventListener('click', swallow, true);
-          setTimeout(() => removeEventListener('click', swallow, true), 0);
-          try { localStorage.setItem('kojike_panel_size', JSON.stringify(panelSize)) } catch { /* 忽略 */ }
-        }
-      };
-      addEventListener('pointermove', move);
-      addEventListener('pointerup', up);
-      addEventListener('pointercancel', up);
-    });
-    document.body.appendChild(panel);
   }
 
   const notifyChange = (user) => {
@@ -908,27 +1018,17 @@
 
   // 抓取中的进度只更新行内文字，不整面板重绘（避免打断用户滚动列表）
   function renderPanelProgress() {
-    if (!panelOpen) return;
     const el = document.getElementById('kojike-progress');
     if (el && fetchState.running) el.textContent = `${fetchState.fetched} 条…${fetchState.stopRequested ? '（停止中）' : ''}`;
   }
 
-  // SPA 路由变化 + 数据到达都要重渲染（对应 App 版两处自动刷新）
-  let lastPath = location.pathname;
+  // SPA 路由变化（pathname 或 ?tab=stats 变了）都要重新同步 viewingUser / 统计 tab
+  let lastPath = location.pathname + location.search;
   const handleRoute = () => {
-    if (location.pathname === lastPath) return; // goDetail 自派的 popstate，pushState 包装器已处理
-    const prevUser = viewingUser;
-    const wasOpen = panelOpen;
-    lastPath = location.pathname;
-    syncViewingUser(); // 先刷新 viewingUser（/u/ 下任意路由，含详情页），renderPanel 依赖它
-    const user = viewingUser;
-    if (!user || user !== prevUser || !wasOpen) {
-      // 离开自己的主页（含换账号）/ 面板本来关着：收起复位
-      panelOpen = false;
-      panelView = { mode: 'topics' };
-    }
-    // 同一用户内跳转（典型：从卡片进动态详情）且面板开着 → 面板原地保持、视图不动（朋友反馈 #4）
-    renderPanel();
+    const key = location.pathname + location.search;
+    if (key === lastPath) return; // goDetail 自派的 popstate，pushState 包装器已处理
+    lastPath = key;
+    syncViewingUser(); // viewingUser 变化会重置 panelView；统计 tab 显隐/内容由 syncStatsTabDom 负责
   };
   const wrapHistory = (name) => {
     const orig = history[name];
@@ -957,6 +1057,7 @@
         scheduled = false;
         // 侧栏可能晚于首屏出现：入口掉线时一并重算 viewingUser（之前可能因为拿不到登录用户而为 null）
         if (!navEntry || !navEntry.isConnected) syncViewingUser();
+        syncStatsTabDom(); // React 重渲染后把统计 tab / 内容区补回来（幂等，只在缺失时重建）
       });
     }).observe(document.body, { childList: true, subtree: true });
   };

@@ -23,11 +23,12 @@
 
 ### 怎么用
 
-- 进入自己的个人主页后**上下滚动动态流**，脚本会被动累计已经加载的动态（数据存 localStorage，跨会话累计）
-- 点左侧导航栏底部（头像上方）的柱状图入口打开统计面板（悬停 tooltip 显示「圈子有数 · N 条」）
-- 面板一级是圈子列表（按条数降序）→ 点圈子看动态明细 → 点动态卡片跳转宿主动态详情
-- 面板顶部「📈 图表」看饼图 / 柱状图 / 折线图及按年统计；「全量」自动翻页抓取自己的全部动态；「清空」清掉当前登录用户的统计
-- 在其他人的主页或非个人主页点入口，会提示网页版只支持统计当前登录用户
+- 进入自己的个人主页，tab 栏会多一个「**有数**」tab（动态 / 相册 / 收藏 / 我的圈子 / 有数）：点它进入圈子统计
+- 左侧导航栏底部（头像上方）的柱状图入口保留为快捷方式：点它直接跳到自己的「有数」tab（悬停 tooltip 显示「圈子有数 · N 条」）
+- 先在自己的「动态」tab **上下滚动动态流**，脚本会被动累计已经加载的动态（数据存 localStorage，跨会话累计）
+- 「有数」tab 一级是圈子列表（按条数降序）→ 点圈子看动态明细 → 点动态卡片跳转宿主动态详情；从详情返回会回到刚才的统计视图
+- tab 内「📈 图表」看饼图 / 柱状图 / 折线图及按年统计（「某年动态」页里也能切三种图表）；「全量」自动翻页抓取自己的全部动态；「清空」清掉当前登录用户的统计
+- 「有数」tab 的 URL 是 `?tab=stats`（如 `/u/<username>?tab=stats`），刷新 / 后退都能恢复
 
 更详细的说明见 [web/README.md](web/README.md)。
 
@@ -46,7 +47,7 @@ cd web/extension && node build.mjs
 推送 `v*` 标签触发 GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）自动构建 APK 与扩展 zip 并发布到 Release：
 
 ```bash
-git tag v1.0.2 && git push origin v1.0.2
+git tag v1.0.3 && git push origin v1.0.3
 ```
 
 版本号从 tag 注入构建（`moduleVersion` / `moduleVersionCode`），无需手改 gradle。
