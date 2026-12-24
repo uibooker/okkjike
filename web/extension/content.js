@@ -6,7 +6,7 @@
   const ENDPOINT = '/1.0/personalUpdate/single';
   const LS_KEY = 'kojike_circle_stats_v1';
   const MAX_USERS = 30;
-  const MAX_POSTS_PER_USER = 3000;
+  const MAX_POSTS_PER_USER = 15000;
   const JIKE_BLUE = '#03A9F4';
   // 「无圈子」与 App 版一致用灰蓝圆标区分，避免和真圈子混淆
   const NO_TOPIC = '无圈子';

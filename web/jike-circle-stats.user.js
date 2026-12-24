@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         圈子有数
 // @namespace    io.github.booker.kojike
-// @version      1.0.3
+// @version      1.0.4
 // @description  在即刻网页版统计当前登录用户在哪些圈子发过动态、各发了多少条
 // @updateURL    https://raw.githubusercontent.com/uibooker/okkjike/master/web/jike-circle-stats.user.js
 // @downloadURL  https://raw.githubusercontent.com/uibooker/okkjike/master/web/jike-circle-stats.user.js
@@ -17,7 +17,7 @@
   const ENDPOINT = '/1.0/personalUpdate/single';
   const LS_KEY = 'kojike_circle_stats_v1';
   const MAX_USERS = 30;
-  const MAX_POSTS_PER_USER = 3000;
+  const MAX_POSTS_PER_USER = 15000;
   const JIKE_BLUE = '#03A9F4';
   // 「无圈子」与 App 版一致用灰蓝圆标区分，避免和真圈子混淆
   const NO_TOPIC = '无圈子';
